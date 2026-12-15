@@ -1,0 +1,27 @@
+{
+  "name": "autopilot-web",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @autopilot/database db:generate",
+    "db:migrate": "pnpm --filter @autopilot/database db:migrate",
+    "db:seed": "pnpm --filter @autopilot/database db:seed",
+    "playwright:install": "pnpm --filter @autopilot/worker exec playwright install chromium"
+  },
+  "devDependencies": {
+    "prettier": "3.6.2",
+    "turbo": "2.11.14",
+    "typescript": "5.9.3"
+  }
+}

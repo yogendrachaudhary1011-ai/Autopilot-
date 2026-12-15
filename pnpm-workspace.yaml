@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+nodeLinker: hoisted
+injectWorkspacePackages: true
+dedupeInjectedDeps: false
+hoistWorkspacePackages: false
+storeDir: ./work/pnpm-store
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+  esbuild: true
+  msgpackr-extract: true
