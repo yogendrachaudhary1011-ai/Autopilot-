@@ -14,6 +14,7 @@ import { HealthController } from "./health/health.controller.js";
 import { FixtureController } from "./health/fixture.controller.js";
 import { WorkflowsController } from "./workflows/workflows.controller.js";
 import { SchedulesController } from "./schedules/schedules.controller.js";
+import { AdminUsersController } from "./admin/users.controller.js";
 
 @Module({
   controllers: [
@@ -24,6 +25,7 @@ import { SchedulesController } from "./schedules/schedules.controller.js";
     FixtureController,
     WorkflowsController,
     SchedulesController,
+    AdminUsersController,
   ],
   providers: [
     AuthService,

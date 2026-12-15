@@ -107,6 +107,16 @@ export const setupInputSchema = z
     password: z.string().min(14).max(256),
   })
   .strict();
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(256),
+    newPassword: z.string().min(14).max(256),
+  })
+  .strict()
+  .refine((value) => value.currentPassword !== value.newPassword, {
+    path: ["newPassword"],
+    message: "Choose a password different from the current one.",
+  });
 export const loginInputSchema = z
   .object({ email: z.email().max(254), password: z.string().min(1).max(256) })
   .strict();
@@ -117,6 +127,23 @@ export const workflowInputSchema = z
     nodes: z.array(workflowNodeSchema).max(100),
   })
   .strict();
+export const adminUserCreateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    email: z.email().max(254),
+    password: z.string().min(14).max(256),
+    role: roleSchema,
+  })
+  .strict();
+export const adminUserUpdateSchema = z
+  .object({
+    role: roleSchema.optional(),
+    disabled: z.boolean().optional(),
+  })
+  .strict()
+  .refine((value) => value.role !== undefined || value.disabled !== undefined, {
+    message: "Provide a role or disabled state to update.",
+  });
 
 const scheduleCronSchema = z
   .string()
@@ -179,6 +206,8 @@ export type ExecutionStatus = z.infer<typeof executionStatusSchema>;
 export type AutomationInput = z.infer<typeof automationInputSchema>;
 export type WorkflowNode = z.infer<typeof workflowNodeSchema>;
 export type WorkflowInput = z.infer<typeof workflowInputSchema>;
+export type AdminUserCreate = z.infer<typeof adminUserCreateSchema>;
+export type AdminUserUpdate = z.infer<typeof adminUserUpdateSchema>;
 
 export const automationJobSchema = z
   .object({

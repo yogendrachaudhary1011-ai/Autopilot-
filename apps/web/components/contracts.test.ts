@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminUserCreateSchema,
+  adminUserUpdateSchema,
   automationInputSchema,
+  changePasswordSchema,
   nextScheduledAt,
   scheduleInputSchema,
 } from "@autopilot/contracts";
@@ -82,6 +85,40 @@ describe("schedule contract", () => {
         automationId: "automation-1",
         cron: "0 9 * * 1-5",
         timezone: "Mars/Olympus",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("account management contracts", () => {
+  it("requires strong passwords and a known role for administrator-created users", () => {
+    expect(
+      adminUserCreateSchema.safeParse({
+        name: "Test Operator",
+        email: "operator@example.test",
+        password: "a-long-example-password",
+        role: "OPERATOR",
+      }).success,
+    ).toBe(true);
+    expect(
+      adminUserCreateSchema.safeParse({
+        name: "Weak User",
+        email: "weak@example.test",
+        password: "short",
+        role: "VIEWER",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("requires actual user changes and rejects password reuse", () => {
+    expect(adminUserUpdateSchema.safeParse({}).success).toBe(false);
+    expect(adminUserUpdateSchema.safeParse({ disabled: true }).success).toBe(
+      true,
+    );
+    expect(
+      changePasswordSchema.safeParse({
+        currentPassword: "a-long-example-password",
+        newPassword: "a-long-example-password",
       }).success,
     ).toBe(false);
   });

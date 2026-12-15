@@ -10,6 +10,10 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
+import type {
+  AdminUserCreate,
+  AdminUserUpdate,
+} from "../../../../packages/contracts/src/index.js";
 import { QueueService } from "../automations/queue.service.js";
 import type { Role } from "../../../../packages/contracts/src/index.js";
 import { prisma } from "../../../../packages/database/src/index.js";
@@ -156,6 +160,210 @@ export class AuthService {
     await prisma.session.updateMany({
       where: { tokenHash: hashToken(token), revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+  }
+
+  async changePassword(
+    user: AuthenticatedUser,
+    currentPassword: string,
+    newPassword: string,
+    currentToken: string | null,
+  ): Promise<{ updated: true }> {
+    const record = await prisma.user.findFirst({
+      where: { id: user.id, workspaceId: user.workspaceId, disabledAt: null },
+      select: { passwordHash: true },
+    });
+    if (
+      !record ||
+      !(await verifyPassword(currentPassword, record.passwordHash))
+    ) {
+      throw new UnauthorizedException("Current password is incorrect.");
+    }
+    const passwordHash = await hashPassword(newPassword);
+    await prisma.$transaction(async (tx) => {
+      await tx.user.updateMany({
+        where: { id: user.id, workspaceId: user.workspaceId },
+        data: { passwordHash },
+      });
+      await tx.session.updateMany({
+        where: {
+          userId: user.id,
+          user: { workspaceId: user.workspaceId },
+          revokedAt: null,
+          ...(currentToken
+            ? { tokenHash: { not: hashToken(currentToken) } }
+            : {}),
+        },
+        data: { revokedAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: {
+          workspaceId: user.workspaceId,
+          actorId: user.id,
+          action: "auth.password_changed",
+          subjectType: "user",
+          subjectId: user.id,
+        },
+      });
+    });
+    return { updated: true };
+  }
+
+  async listWorkspaceUsers(user: AuthenticatedUser) {
+    return prisma.user.findMany({
+      where: { workspaceId: user.workspaceId },
+      orderBy: [{ createdAt: "asc" }, { email: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        disabledAt: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async createWorkspaceUser(actor: AuthenticatedUser, input: AdminUserCreate) {
+    const email = input.email.trim().toLowerCase();
+    const passwordHash = await hashPassword(input.password);
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            workspaceId: actor.workspaceId,
+            name: input.name.trim(),
+            email,
+            passwordHash,
+            role: input.role,
+          },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            disabledAt: true,
+            createdAt: true,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            workspaceId: actor.workspaceId,
+            actorId: actor.id,
+            action: "admin.user_created",
+            subjectType: "user",
+            subjectId: created.id,
+            metadata: { role: created.role },
+          },
+        });
+        return created;
+      });
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "P2002"
+      ) {
+        throw new ConflictException("A user with this email already exists.");
+      }
+      throw error;
+    }
+  }
+
+  async updateWorkspaceUser(
+    actor: AuthenticatedUser,
+    id: string,
+    input: AdminUserUpdate,
+  ) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${actor.workspaceId}, 827401292))
+      `;
+      const target = await tx.user.findFirst({
+        where: { id, workspaceId: actor.workspaceId },
+        select: { id: true, role: true, disabledAt: true },
+      });
+      if (!target) return null;
+      if (
+        target.id === actor.id &&
+        (input.disabled === true ||
+          (input.role !== undefined && input.role !== "ADMIN"))
+      ) {
+        throw new ConflictException(
+          "You cannot disable or demote your own administrator account here.",
+        );
+      }
+      const removesEnabledAdmin =
+        target.role === "ADMIN" &&
+        target.disabledAt === null &&
+        (input.disabled === true ||
+          (input.role !== undefined && input.role !== "ADMIN"));
+      if (removesEnabledAdmin) {
+        const adminCount = await tx.user.count({
+          where: {
+            workspaceId: actor.workspaceId,
+            role: "ADMIN",
+            disabledAt: null,
+          },
+        });
+        if (adminCount <= 1)
+          throw new ConflictException(
+            "The last enabled administrator cannot be disabled or demoted.",
+          );
+      }
+      const updated = await tx.user.updateMany({
+        where: { id, workspaceId: actor.workspaceId },
+        data: {
+          ...(input.role !== undefined ? { role: input.role } : {}),
+          ...(input.disabled !== undefined
+            ? { disabledAt: input.disabled ? new Date() : null }
+            : {}),
+        },
+      });
+      if (!updated.count) return null;
+      if (input.disabled === true) {
+        await tx.session.updateMany({
+          where: {
+            userId: id,
+            user: { workspaceId: actor.workspaceId },
+            revokedAt: null,
+          },
+          data: { revokedAt: new Date() },
+        });
+      }
+      const saved = await tx.user.findFirst({
+        where: { id, workspaceId: actor.workspaceId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          disabledAt: true,
+          createdAt: true,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          workspaceId: actor.workspaceId,
+          actorId: actor.id,
+          action:
+            input.disabled === undefined
+              ? "admin.user_role_updated"
+              : input.disabled
+                ? "admin.user_disabled"
+                : "admin.user_enabled",
+          subjectType: "user",
+          subjectId: id,
+          metadata: {
+            ...(input.role !== undefined ? { role: input.role } : {}),
+            ...(input.disabled !== undefined
+              ? { disabled: input.disabled }
+              : {}),
+          },
+        },
+      });
+      return saved;
     });
   }
 

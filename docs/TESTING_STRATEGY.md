@@ -11,7 +11,7 @@ pnpm run build
 pnpm --filter @autopilot/database exec prisma validate --config prisma.config.ts
 ```
 
-The local suite currently contains 11 passing unit/contract tests: workflow/API security (5), automation/schedule contracts (4), and workflow engine behavior (2). The production build, lint, type check, Prisma schema validation, and frozen lockfile install passed on 2026-12-15.
+The local suite currently contains 13 passing unit/contract tests: workflow/API security (5), automation/schedule/account contracts (6), and workflow engine behavior (2). The production build, lint, type check, Prisma schema validation, and frozen lockfile install passed on 2026-12-15.
 
 ## Required release testing that remains
 

@@ -12,6 +12,7 @@ Updated: 2026-12-15 (Asia/Katmandu)
 
 - pnpm/Turborepo TypeScript monorepo with exact direct dependency versions, shared Zod contracts, Prisma/PostgreSQL model, Docker assets, and Nginx configuration. Git is initialized and the lockfile is included in the repository baseline commit.
 - First administrator setup, login/logout, hashed passwords and session tokens, role checks, workspace-scoped persistence, audit records, CSRF checks, and Redis-backed login throttling.
+- Administrator user listing/creation, role changes, account disable/enable with session revocation, last-admin protection, and signed-in password changes.
 - Automation CRUD, bounded Playwright jobs, Chromium worker, host allowlist and destination checks, private IP blocking, execution history, screenshots/artifacts, pause/resume/stop controls, and authenticated execution events.
 - Dashboard, automation manager, history, active session status/preview, and a limited XYFlow workflow editor/interpreter.
 - Workflow fill values are encrypted at rest and redacted from API responses; screenshots are suppressed for workflows containing a fill step.
@@ -25,7 +26,7 @@ Verified on 2026-12-15:
 - `pnpm run lint` — passed (web, API, worker).
 - `pnpm run format:check` — passed (all matched files use Prettier style).
 - `pnpm run typecheck` — passed (web, API, worker).
-- `pnpm run test` — passed, 11 unit/contract tests total: web 4, API security 5, worker engine 2.
+- `pnpm run test` — passed, 13 unit/contract tests total: web 6, API security 5, worker engine 2.
 - `pnpm run build` — passed (Next production build, API and worker TypeScript builds).
 - `pnpm --filter @autopilot/database exec prisma validate --config prisma.config.ts` — passed.
 - `pnpm install --offline --frozen-lockfile` — passed after dependency lock update.
@@ -34,7 +35,7 @@ No test coverage percentage was collected. No API integration, end-to-end, live 
 
 ## Remaining requirements and constraints
 
-- Recorder, administrator user-management UI/API, password recovery/change flows, full account lifecycle, network profiles, workflow import/export and version history, and configuration export/import are not implemented.
+- Recorder, password recovery, account deletion and full session administration, network profiles, workflow import/export and version history, and configuration export/import are not implemented.
 - The workflow editor and node set are limited; broad node categories, loops/conditions, undo/redo, template library, and a safe custom-expression module remain incomplete.
 - The browser session view shows persisted screenshots and events; it does not provide continuous interactive browser streaming or the full browser/tab controls in the brief.
 - Recovery marks expired worker leases failed to avoid replaying browser actions. It does not resume a job from a browser checkpoint.

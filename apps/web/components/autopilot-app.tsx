@@ -58,6 +58,14 @@ type User = {
   role: "ADMIN" | "OPERATOR" | "VIEWER";
   workspaceId: string;
 };
+type TeamUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: User["role"];
+  disabledAt: string | null;
+  createdAt: string;
+};
 type Automation = {
   id: string;
   name: string;
@@ -159,6 +167,7 @@ type Screen =
   | "workflows"
   | "history"
   | "browser"
+  | "users"
   | "settings";
 type UiState = { screen: Screen; setScreen: (screen: Screen) => void };
 const useUi = create<UiState>((set) => ({
@@ -684,6 +693,7 @@ export function AutoPilotApp() {
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [showScheduleForm, setShowScheduleForm] = useState(false);
+  const [showUserForm, setShowUserForm] = useState(false);
   const [editing, setEditing] = useState<Automation | null>(null);
   const [searchText, setSearchText] = useState("");
   const [liveArtifacts, setLiveArtifacts] = useState<Record<string, string>>(
@@ -699,6 +709,20 @@ export function AutoPilotApp() {
       cron: "0 9 * * 1-5",
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     },
+  });
+  const userForm = useForm<{
+    name: string;
+    email: string;
+    password: string;
+    role: User["role"];
+  }>({
+    defaultValues: { name: "", email: "", password: "", role: "OPERATOR" },
+  });
+  const passwordForm = useForm<{
+    currentPassword: string;
+    newPassword: string;
+  }>({
+    defaultValues: { currentPassword: "", newPassword: "" },
   });
   const screen = useUi((state) => state.screen);
   const setScreen = useUi((state) => state.setScreen);
@@ -746,6 +770,11 @@ export function AutoPilotApp() {
     queryFn: () => api<ScheduleRecord[]>("/api/schedules"),
     enabled: authenticated,
     refetchInterval: 30_000,
+  });
+  const teamUsersQuery = useQuery({
+    queryKey: ["team-users"],
+    queryFn: () => api<TeamUser[]>("/api/admin/users"),
+    enabled: authenticated && me.data?.user.role === "ADMIN",
   });
   const executions = executionQuery.data?.items ?? [];
   const automations = automationQuery.data?.items ?? [];
@@ -834,6 +863,40 @@ export function AutoPilotApp() {
     mutationFn: (id: string) =>
       api(`/api/schedules/${id}`, { method: "DELETE" }),
     onSuccess: invalidate,
+  });
+  const createUserMutation = useMutation({
+    mutationFn: (value: {
+      name: string;
+      email: string;
+      password: string;
+      role: User["role"];
+    }) => post<TeamUser>("/api/admin/users", value),
+    onSuccess: async () => {
+      setShowUserForm(false);
+      userForm.reset({ name: "", email: "", password: "", role: "OPERATOR" });
+      await queryClient.invalidateQueries({ queryKey: ["team-users"] });
+    },
+  });
+  const updateUserMutation = useMutation({
+    mutationFn: ({
+      id,
+      value,
+    }: {
+      id: string;
+      value: { role?: User["role"]; disabled?: boolean };
+    }) =>
+      api<TeamUser>(`/api/admin/users/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(value),
+      }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["team-users"] }),
+  });
+  const passwordMutation = useMutation({
+    mutationFn: (value: { currentPassword: string; newPassword: string }) =>
+      post<{ updated: true }>("/api/auth/password", value),
+    onSuccess: () =>
+      passwordForm.reset({ currentPassword: "", newPassword: "" }),
   });
   const logoutMutation = useMutation({
     mutationFn: () => post<void>("/api/auth/logout"),
@@ -1017,6 +1080,7 @@ export function AutoPilotApp() {
       workflows: "Workflow studio",
       history: "Execution history",
       browser: "Browser sessions",
+      users: "Workspace users",
       settings: "Account settings",
     } as const
   )[screen];
@@ -1103,6 +1167,14 @@ export function AutoPilotApp() {
         </nav>
         <nav className="nav-section" aria-label="Account navigation">
           <p className="nav-label">Account</p>
+          {user.role === "ADMIN" && (
+            <NavItem
+              icon={<ShieldCheck size={16} />}
+              label="Workspace users"
+              active={screen === "users"}
+              onClick={() => setScreen("users")}
+            />
+          )}
           <NavItem
             icon={<Settings2 size={16} />}
             label="Settings"
@@ -1184,7 +1256,9 @@ export function AutoPilotApp() {
                           ? "Review persisted runs, errors, and evidence."
                           : screen === "browser"
                             ? "Monitor active browser sessions and their latest preview."
-                            : "Manage your session and account access."}
+                            : screen === "users"
+                              ? "Manage workspace roles and access for team members."
+                              : "Manage your session and account access."}
               </p>
             </div>
             <div className="heading-actions">
@@ -1224,6 +1298,15 @@ export function AutoPilotApp() {
                 >
                   <Plus size={14} />
                   New schedule
+                </button>
+              )}
+              {screen === "users" && user.role === "ADMIN" && (
+                <button
+                  className="primary-button"
+                  onClick={() => setShowUserForm((visible) => !visible)}
+                >
+                  <Plus size={14} />
+                  New user
                 </button>
               )}
               {screen === "workflows" && user.role !== "VIEWER" && (
@@ -1718,6 +1801,207 @@ export function AutoPilotApp() {
             </section>
           )}
 
+          {screen === "users" && user.role === "ADMIN" && (
+            <section className="card table-card" style={{ marginTop: 0 }}>
+              <div className="table-head">
+                <div>
+                  <h2 className="card-title">Workspace users</h2>
+                  <div className="card-subtitle">
+                    Passwords are stored as hashes. Disabled users lose all
+                    sessions.
+                  </div>
+                </div>
+                <span className="badge">
+                  {teamUsersQuery.data?.length ?? 0} members
+                </span>
+              </div>
+              {showUserForm && (
+                <form
+                  className="schedule-form"
+                  onSubmit={userForm.handleSubmit((value) =>
+                    createUserMutation.mutate(value),
+                  )}
+                >
+                  <div className="form-grid">
+                    <div className="form-field">
+                      <label htmlFor="team-user-name">Name</label>
+                      <input
+                        id="team-user-name"
+                        autoComplete="name"
+                        {...userForm.register("name", {
+                          required: true,
+                          maxLength: 100,
+                        })}
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor="team-user-email">Email</label>
+                      <input
+                        id="team-user-email"
+                        type="email"
+                        autoComplete="email"
+                        {...userForm.register("email", { required: true })}
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor="team-user-password">
+                        Temporary password
+                      </label>
+                      <input
+                        id="team-user-password"
+                        type="password"
+                        autoComplete="new-password"
+                        minLength={14}
+                        {...userForm.register("password", {
+                          required: true,
+                          minLength: 14,
+                          maxLength: 256,
+                        })}
+                      />
+                      <span className="form-hint">
+                        Share this securely. The new user can change it in
+                        Account settings.
+                      </span>
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor="team-user-role">Role</label>
+                      <select
+                        id="team-user-role"
+                        {...userForm.register("role")}
+                      >
+                        <option value="OPERATOR">Operator</option>
+                        <option value="VIEWER">Viewer</option>
+                        <option value="ADMIN">Administrator</option>
+                      </select>
+                    </div>
+                  </div>
+                  {createUserMutation.error && (
+                    <div className="error-banner" role="alert">
+                      {(createUserMutation.error as Error).message}
+                    </div>
+                  )}
+                  <div className="heading-actions">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => setShowUserForm(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="primary-button"
+                      disabled={createUserMutation.isPending}
+                    >
+                      {createUserMutation.isPending
+                        ? "Creating…"
+                        : "Create user"}
+                    </button>
+                  </div>
+                </form>
+              )}
+              {teamUsersQuery.data?.length ? (
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Created</th>
+                      <th>Access</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {teamUsersQuery.data.map((member) => (
+                      <tr key={member.id}>
+                        <td>
+                          <div className="table-primary">{member.name}</div>
+                        </td>
+                        <td>{member.email}</td>
+                        <td>
+                          <select
+                            aria-label={`Role for ${member.name}`}
+                            value={member.role}
+                            disabled={
+                              member.id === user.id ||
+                              updateUserMutation.isPending
+                            }
+                            onChange={(event) =>
+                              updateUserMutation.mutate({
+                                id: member.id,
+                                value: {
+                                  role: event.target.value as User["role"],
+                                },
+                              })
+                            }
+                          >
+                            <option value="ADMIN">Administrator</option>
+                            <option value="OPERATOR">Operator</option>
+                            <option value="VIEWER">Viewer</option>
+                          </select>
+                        </td>
+                        <td>
+                          <span
+                            className={`badge ${member.disabledAt ? "warning" : "success"}`}
+                          >
+                            {member.disabledAt ? "disabled" : "active"}
+                          </span>
+                        </td>
+                        <td>{friendlyDate(member.createdAt)}</td>
+                        <td>
+                          <button
+                            className="row-action"
+                            title={
+                              member.disabledAt
+                                ? "Enable account"
+                                : "Disable account"
+                            }
+                            aria-label={`${member.disabledAt ? "Enable" : "Disable"} ${member.name}`}
+                            disabled={
+                              member.id === user.id ||
+                              updateUserMutation.isPending
+                            }
+                            onClick={() =>
+                              updateUserMutation.mutate({
+                                id: member.id,
+                                value: { disabled: !member.disabledAt },
+                              })
+                            }
+                          >
+                            {member.disabledAt ? (
+                              <Play size={14} />
+                            ) : (
+                              <Pause size={14} />
+                            )}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <EmptyState
+                  icon={<ShieldCheck size={20} />}
+                  title="No workspace users"
+                  text="Create an operator or viewer account to share this workspace."
+                />
+              )}
+              {teamUsersQuery.error && (
+                <p className="subtle-note alert-text" role="alert">
+                  User list unavailable:{" "}
+                  {(teamUsersQuery.error as Error).message}
+                </p>
+              )}
+              {updateUserMutation.error && (
+                <p className="subtle-note alert-text" role="alert">
+                  User change failed:{" "}
+                  {(updateUserMutation.error as Error).message}
+                </p>
+              )}
+            </section>
+          )}
+
           {screen === "workflows" && (
             <WorkflowStudio
               workflows={workflowQuery.data ?? []}
@@ -1755,46 +2039,119 @@ export function AutoPilotApp() {
             />
           )}
           {screen === "settings" && (
-            <section className="card section-card" style={{ maxWidth: 620 }}>
-              <div className="section-header">
-                <div>
-                  <h2 className="card-title">Account and session</h2>
-                  <div className="card-subtitle">
-                    Your current workspace identity and access role
+            <>
+              <section className="card section-card" style={{ maxWidth: 620 }}>
+                <div className="section-header">
+                  <div>
+                    <h2 className="card-title">Account and session</h2>
+                    <div className="card-subtitle">
+                      Your current workspace identity and access role
+                    </div>
+                  </div>
+                  <span className="badge success">
+                    {user.role.toLowerCase()}
+                  </span>
+                </div>
+                <div className="health-list">
+                  <HealthRow
+                    icon={<UserIcon name={user.name} />}
+                    label="Name"
+                    value={user.name}
+                    good
+                  />
+                  <HealthRow
+                    icon={<Bell size={14} />}
+                    label="Email"
+                    value={user.email}
+                    good
+                  />
+                  <HealthRow
+                    icon={<ShieldCheck size={14} />}
+                    label="Permission role"
+                    value={user.role.toLowerCase()}
+                    good
+                  />
+                </div>
+                <button
+                  className="secondary-button danger-button"
+                  style={{ marginTop: 18 }}
+                  onClick={() => logoutMutation.mutate()}
+                  disabled={logoutMutation.isPending}
+                >
+                  <LogOut size={14} />
+                  Sign out and revoke session
+                </button>
+              </section>
+              <section
+                className="card section-card"
+                style={{ maxWidth: 620, marginTop: 14 }}
+              >
+                <div className="section-header">
+                  <div>
+                    <h2 className="card-title">Change password</h2>
+                    <div className="card-subtitle">
+                      Other active sessions will be revoked.
+                    </div>
                   </div>
                 </div>
-                <span className="badge success">{user.role.toLowerCase()}</span>
-              </div>
-              <div className="health-list">
-                <HealthRow
-                  icon={<UserIcon name={user.name} />}
-                  label="Name"
-                  value={user.name}
-                  good
-                />
-                <HealthRow
-                  icon={<Bell size={14} />}
-                  label="Email"
-                  value={user.email}
-                  good
-                />
-                <HealthRow
-                  icon={<ShieldCheck size={14} />}
-                  label="Permission role"
-                  value={user.role.toLowerCase()}
-                  good
-                />
-              </div>
-              <button
-                className="secondary-button danger-button"
-                style={{ marginTop: 18 }}
-                onClick={() => logoutMutation.mutate()}
-                disabled={logoutMutation.isPending}
-              >
-                <LogOut size={14} />
-                Sign out and revoke session
-              </button>
-            </section>
+                <form
+                  onSubmit={passwordForm.handleSubmit((value) =>
+                    passwordMutation.mutate(value),
+                  )}
+                  style={{ display: "grid", gap: 13 }}
+                >
+                  <div className="form-field">
+                    <label htmlFor="current-password">Current password</label>
+                    <input
+                      id="current-password"
+                      type="password"
+                      autoComplete="current-password"
+                      {...passwordForm.register("currentPassword", {
+                        required: true,
+                      })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="new-password">New password</label>
+                    <input
+                      id="new-password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={14}
+                      {...passwordForm.register("newPassword", {
+                        required: true,
+                        minLength: 14,
+                        maxLength: 256,
+                      })}
+                    />
+                    <span className="form-hint">
+                      Use at least 14 characters and choose a new value.
+                    </span>
+                  </div>
+                  {passwordMutation.error && (
+                    <div className="error-banner" role="alert">
+                      {(passwordMutation.error as Error).message}
+                    </div>
+                  )}
+                  {passwordMutation.isSuccess && (
+                    <p className="subtle-note" role="status">
+                      Password changed. Other sessions were revoked.
+                    </p>
+                  )}
+                  <div className="heading-actions">
+                    <button
+                      type="submit"
+                      className="primary-button"
+                      disabled={passwordMutation.isPending}
+                    >
+                      {passwordMutation.isPending
+                        ? "Saving…"
+                        : "Change password"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </>
           )}
 
           {metrics.error && (

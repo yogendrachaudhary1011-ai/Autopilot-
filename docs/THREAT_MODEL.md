@@ -20,7 +20,7 @@ Session and role guards; workspace-scoped queries; login throttling; CSRF checks
 
 - The worker does not have kernel-level egress filtering, so application-level destination checks are not a complete host network boundary.
 - A Playwright/browser exploit could reach services reachable from the worker network; deployment-level segmentation is required.
-- Full recorder secret-field detection, resource quotas, user administration, network profiles, and process isolation are incomplete.
+- Full recorder secret-field detection, account lifecycle, resource quotas, network profiles, and process isolation are incomplete.
 - Docker and multi-workspace security journeys have not been tested in this environment.
 
 Track remediation status in [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md). Report security issues privately to the maintainer using the process in [SECURITY.md](../SECURITY.md).

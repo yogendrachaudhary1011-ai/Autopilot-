@@ -41,8 +41,8 @@ The example encryption key is for local development only. Generate a private 32-
 
 ## License
 
-The project source is licensed under MIT. Dependency licenses are recorded in [docs/DEPENDENCY_LICENSES.md](docs/DEPENDENCY_LICENSES.md). The supplied Android APK is a reference input only and is not redistributed or used as source code.
+The project source is licensed under MIT. Dependency licenses are recorded in [docs/DEPENDENCY_LICENSES.md](docs/DEPENDENCY_LICENSES.md). User instructions are in [docs/USER_GUIDE.md](docs/USER_GUIDE.md); administrator steps are in [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md). The supplied Android APK is a reference input only and is not redistributed or used as source code.
 
 ## Status
 
-This repository is still in implementation and is not release-ready. The [progress log](IMPLEMENTATION_PROGRESS.md), [requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md), and [final audit](docs/FINAL_AUDIT.md) record evidence and open gaps. Docker/database-backed journeys, recorder, user administration, network profiles, and several workflow requirements remain incomplete.
+This repository is still in implementation and is not release-ready. The [progress log](IMPLEMENTATION_PROGRESS.md), [requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md), and [final audit](docs/FINAL_AUDIT.md) record evidence and open gaps. Docker/database-backed journeys, recorder, complete account lifecycle, network profiles, and several workflow requirements remain incomplete.

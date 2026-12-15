@@ -7,6 +7,7 @@ The browser UI is untrusted. The API authenticates each request, validates input
 ## Implemented controls
 
 - Session cookies are HTTP-only, same-site, and backed by hashed session tokens. Passwords use Node.js scrypt. Login failures are counted in Valkey using hashed IP/email keys.
+- Administrators are restricted to users in their own workspace. Disabling a user revokes that user's sessions, password changes revoke the user's other sessions, and a serialized workspace-level check prevents demoting or disabling the last enabled administrator.
 - Mutating HTTP requests pass CSRF validation. API and socket authorization use the session and workspace identity.
 - User-owned database reads include the authenticated workspace ID. Automation, schedule, execution, workflow and artifact APIs enforce workspace ownership.
 - Target URLs and redirects are checked against explicit approved hosts. Private, loopback, link-local, multicast and metadata destinations are denied by default. WebSocket targets receive corresponding validation.

@@ -4,13 +4,22 @@ The NestJS API uses the `/api` prefix. JSON request bodies are validated by shar
 
 ## Authentication
 
-| Method | Path                | Purpose                                        |
-| ------ | ------------------- | ---------------------------------------------- |
-| GET    | `/api/setup/status` | Check whether first-admin setup is required    |
-| POST   | `/api/setup`        | Create the initial administrator and workspace |
-| GET    | `/api/auth/me`      | Return the current user                        |
-| POST   | `/api/auth/login`   | Start a session                                |
-| POST   | `/api/auth/logout`  | Revoke the current session                     |
+| Method | Path                 | Purpose                                        |
+| ------ | -------------------- | ---------------------------------------------- |
+| GET    | `/api/setup/status`  | Check whether first-admin setup is required    |
+| POST   | `/api/setup`         | Create the initial administrator and workspace |
+| GET    | `/api/auth/me`       | Return the current user                        |
+| POST   | `/api/auth/login`    | Start a session                                |
+| POST   | `/api/auth/logout`   | Revoke the current session                     |
+| POST   | `/api/auth/password` | Change password; other sessions are revoked    |
+
+## Workspace user administration
+
+| Method | Path                   | Purpose                                    |
+| ------ | ---------------------- | ------------------------------------------ |
+| GET    | `/api/admin/users`     | List workspace users (ADMIN)               |
+| POST   | `/api/admin/users`     | Create a workspace user (ADMIN)            |
+| PATCH  | `/api/admin/users/:id` | Change role or enable/disable user (ADMIN) |
 
 ## Automations and schedules
 

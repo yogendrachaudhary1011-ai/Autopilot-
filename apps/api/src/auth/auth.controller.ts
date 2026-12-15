@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import {
+  changePasswordSchema,
   loginInputSchema,
   setupInputSchema,
 } from "../../../../packages/contracts/src/index.js";
@@ -101,5 +102,23 @@ export class AuthController {
   ): Promise<void> {
     await this.auth.logout(readSessionToken(request));
     clearSessionCookie(response);
+  }
+
+  @Post("auth/password")
+  @HttpCode(200)
+  @UseGuards(SessionGuard)
+  async changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ): Promise<{ updated: true }> {
+    const parsed = changePasswordSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.auth.changePassword(
+      user,
+      parsed.data.currentPassword,
+      parsed.data.newPassword,
+      readSessionToken(request),
+    );
   }
 }
